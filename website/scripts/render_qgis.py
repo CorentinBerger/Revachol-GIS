@@ -101,7 +101,8 @@ for i, layer in enumerate(vector_layers):
             print("Unable to read label field", layer.name(), e, flush=True)
     # The browser renders simple field-based names at dynamic sizes.
     # Preserve QGIS-rendered labels for complex expressions.
-    if label_field:
+    if label_field or layer.name().casefold() == "waterbody names":
+        # Ocean text must be positioned in the visible sea, not clipped at the top.
         layer.setLabelsEnabled(False)
     filename = f"qgis_vector_{i:02d}.webp"
     render(filename, [layer])

@@ -16,8 +16,8 @@ async function init(){try{
  if(!extent.every(Number.isFinite)||xmax<=xmin||ymax<=ymin)throw Error('Emprise EPSG:31467 invalide');
  const dem=raster(config.dem,extent,1),hillshade=raster(config.hillshade,extent,.45);
  const map=new ol.Map({target:'map',layers:[dem,hillshade],view:new ol.View({projection,center:ol.extent.getCenter(extent),resolution:Math.max((xmax-xmin)/850,(ymax-ymin)/600),enableRotation:false}),controls:new ol.Collection([new ol.control.Zoom()])});
- function focus(){map.updateSize();map.getView().fit(extent,{size:map.getSize(),padding:[12,12,12,12],duration:250});map.getView().setResolution(map.getView().getResolution()/1.35);}
- map.once('postrender',focus);window.addEventListener('resize',()=>map.updateSize());
+ // A single initial fit is performed after vector extents are known; no postrender reset.
+ window.addEventListener('resize',()=>map.updateSize());
  layerList.innerHTML='<div class="section-kicker">EPSG:31467 · COUCHES QGIS</div>';
  const backgroundLabel=document.createElement('label');backgroundLabel.className='layer-toggle';backgroundLabel.innerHTML='<input type="checkbox" checked><span>MNT + ombrage</span>';backgroundLabel.querySelector('input').addEventListener('change',e=>{dem.setVisible(e.target.checked);hillshade.setVisible(e.target.checked);});layerList.appendChild(backgroundLabel);
  const vectorHeading=document.createElement('div');vectorHeading.className='section-kicker';vectorHeading.textContent='VECTEURS · SYMBOLOGIE QGIS';layerList.appendChild(vectorHeading);
@@ -26,7 +26,6 @@ async function init(){try{
    const image=raster(item.file,extent,1);image.set('title',item.title);map.addLayer(image);
    renderedLayers.set(item.title,image);toggle(item.title,image);
  }
- const zoom=document.createElement('button');zoom.className='city-zoom';zoom.textContent='⌖ ZOOM SUR REVACHOL';zoom.addEventListener('click',focus);layerList.appendChild(zoom);
  const note=document.createElement('p');note.className='muted';note.textContent='Styles et étiquettes QGIS · projection EPSG:31467 · sans OSM';layerList.appendChild(note);
  let vectorExtent=ol.extent.createEmpty();
  const rr=await fetch('./data/layers.json');if(!rr.ok)throw Error('GeoJSON absents');const layers=await rr.json();let total=0;
@@ -39,7 +38,17 @@ async function init(){try{
   if(matching)matching.on('change:visible',()=>hit.setVisible(matching.getVisible()));
  }
  map.on('singleclick',e=>{let found=false;map.forEachFeatureAtPixel(e.pixel,(feature,layer)=>{if(found)return true;found=true;showFeature(feature.getProperties(),layer?.get('title')||'Objet');return true;},{hitTolerance:6});});
- if(!ol.extent.isEmpty(vectorExtent)){const width=ol.extent.getWidth(vectorExtent),height=ol.extent.getHeight(vectorExtent);const rasterWidth=xmax-xmin,rasterHeight=ymax-ymin;console.info('EPSG:31467 raster extent',extent,'vector extent',vectorExtent);if(width>0&&height>0&&width<rasterWidth*0.9&&height<rasterHeight*0.9){map.getView().fit(vectorExtent,{size:map.getSize(),padding:[12,12,12,12]});map.getView().setResolution(map.getView().getResolution()/1.35);}}
+ // Reference map: centered, close-up city view on the first frame.
+ // Fit the visible city geometries once, after all vector data have loaded.
+ map.updateSize();
+ const cityExtent=!ol.extent.isEmpty(vectorExtent)?vectorExtent:extent;
+ const cityWidth=ol.extent.getWidth(cityExtent),cityHeight=ol.extent.getHeight(cityExtent);
+ if(cityWidth>0&&cityHeight>0){
+   map.getView().fit(cityExtent,{size:map.getSize(),padding:[16,16,16,16],nearest:false});
+   // Fill the viewport as in the supplied reference map, rather than a distant overview.
+   map.getView().setResolution(map.getView().getResolution()/1.18);
+ }
+ console.info('EPSG:31467 city framing',cityExtent,'raster extent',extent);
  status.textContent=total.toLocaleString('fr-FR')+' OBJETS · '+renderedLayers.size+' COUCHES QGIS · EPSG:31467';
 }catch(e){errorBox.hidden=false;errorBox.textContent=e.message;status.textContent='CARTE INDISPONIBLE';console.error(e);}}
 init();

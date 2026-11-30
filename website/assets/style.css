@@ -52,3 +52,21 @@
 .feature-info dd{line-height:1.5}
 .muted{font-size:16px}
 @media(max-width:760px){.layer-toggle{font-size:17px}.section-kicker,.section-heading{font-size:13px}.intro h2{font-size:24px}}
+
+/* QGIS print-frame proportions: 201.940 mm wide by 210.000 mm high.
+   Center the portrait map within the available workspace; never stretch it. */
+.map-panel{
+  aspect-ratio:201.940 / 210;
+  width:min(100%, calc((100dvh - 144px) * 201.940 / 210));
+  height:auto;
+  max-height:100%;
+  justify-self:center;
+  align-self:center;
+}
+@media(max-width:760px){
+  .map-panel{
+    width:min(100%, calc((100dvh - 98px) * .62 * 201.940 / 210));
+    height:auto;
+    max-height:100%;
+  }
+}

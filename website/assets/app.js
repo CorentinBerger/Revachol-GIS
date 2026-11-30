@@ -30,13 +30,13 @@ async function init(){try{
  let vectorExtent=ol.extent.createEmpty();
  const rr=await fetch('./data/layers.json');if(!rr.ok)throw Error('GeoJSON absents');const layers=await rr.json();let total=0;
  const hitStyle=new ol.style.Style({stroke:new ol.style.Stroke({color:'rgba(0,0,0,0.001)',width:9}),fill:new ol.style.Fill({color:'rgba(0,0,0,0.001)'}),image:new ol.style.Circle({radius:9,fill:new ol.style.Fill({color:'rgba(0,0,0,0.001)'})})});
- for(const item of layers){const res=await fetch('./data/'+item.file);if(!res.ok)continue;const geo=await res.json();total+=geo.features?.length||0;
+ await Promise.all(layers.map(async item=>{const res=await fetch('./data/'+item.file);if(!res.ok)return;const geo=await res.json();total+=geo.features?.length||0;
   const source=new ol.source.Vector({features:new ol.format.GeoJSON().readFeatures(geo,{dataProjection:'EPSG:4326',featureProjection:projection})});
   if(source.getFeatures().length)ol.extent.extend(vectorExtent,source.getExtent());
   const matching=renderedLayers.get(item.title);
   const hit=new ol.layer.Vector({source,style:hitStyle,visible:matching?matching.getVisible():false});hit.set('title',item.title);map.addLayer(hit);
   if(matching)matching.on('change:visible',()=>hit.setVisible(matching.getVisible()));
- }
+ }));
  map.on('singleclick',e=>{let found=false;map.forEachFeatureAtPixel(e.pixel,(feature,layer)=>{if(found)return true;found=true;showFeature(feature.getProperties(),layer?.get('title')||'Objet');return true;},{hitTolerance:6});});
  // Reference map: centered, close-up city view on the first frame.
  // Fit the visible city geometries once, after all vector data have loaded.
@@ -46,7 +46,7 @@ async function init(){try{
  if(cityWidth>0&&cityHeight>0){
    map.getView().fit(cityExtent,{size:map.getSize(),padding:[16,16,16,16],nearest:false});
    // Fill the viewport as in the supplied reference map, rather than a distant overview.
-   map.getView().setResolution(map.getView().getResolution()/1.18);
+   map.getView().setResolution(map.getView().getResolution()/1.65);
  }
  console.info('EPSG:31467 city framing',cityExtent,'raster extent',extent);
  status.textContent=total.toLocaleString('fr-FR')+' OBJETS · '+renderedLayers.size+' COUCHES QGIS · EPSG:31467';

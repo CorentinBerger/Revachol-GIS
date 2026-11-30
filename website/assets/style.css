@@ -25,3 +25,9 @@
 .ol-zoom button{background:#e8e1ce;color:#343a37;border:1px solid #77786d;width:32px;height:32px;font-size:22px;cursor:pointer}
 .ol-viewport{font-family:Georgia,serif}
 .city-zoom{padding:9px 12px;border:1px solid #a34d37;background:#e8e1ce;color:#a34d37;font:700 11px Arial,sans-serif;cursor:pointer}
+
+/* Keep every individual QGIS layer switch reachable on desktop and mobile. */
+.sidebar{overflow-y:auto}
+.layer-section{flex:none}
+.layer-list .section-kicker:not(:first-child){margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.layer-toggle{line-height:1.35}

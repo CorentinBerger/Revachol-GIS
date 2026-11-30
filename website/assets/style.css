@@ -70,3 +70,18 @@
     max-height:100%;
   }
 }
+
+/* Ocean cartographic label: legible at any zoom without changing the map extent. */
+.ocean-name{
+  pointer-events:none;
+  white-space:nowrap;
+  font-family:Georgia,serif;
+  font-weight:700;
+  font-style:italic;
+  letter-spacing:.075em;
+  color:#e7edf0;
+  text-shadow:0 2px 3px #18394b, 1px 0 2px #18394b, -1px 0 2px #18394b;
+  text-align:center;
+  line-height:1.2;
+  user-select:none;
+}

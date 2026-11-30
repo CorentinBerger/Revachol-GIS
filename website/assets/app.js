@@ -46,7 +46,7 @@ async function init(){try{
  if(cityWidth>0&&cityHeight>0){
    map.getView().fit(cityExtent,{size:map.getSize(),padding:[16,16,16,16],nearest:false});
    // Fill the viewport as in the supplied reference map, rather than a distant overview.
-   map.getView().setResolution(map.getView().getResolution()/1.65);
+   map.getView().setResolution(map.getView().getResolution()/2.15);
  }
  console.info('EPSG:31467 city framing',cityExtent,'raster extent',extent);
  status.textContent=total.toLocaleString('fr-FR')+' OBJETS · '+renderedLayers.size+' COUCHES QGIS · EPSG:31467';

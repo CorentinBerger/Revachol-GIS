@@ -38,21 +38,17 @@ async function init(){try{
   if(matching)matching.on('change:visible',()=>hit.setVisible(matching.getVisible()));
  }));
  map.on('singleclick',e=>{let found=false;map.forEachFeatureAtPixel(e.pixel,(feature,layer)=>{if(found)return true;found=true;showFeature(feature.getProperties(),layer?.get('title')||'Objet');return true;},{hitTolerance:6});});
- // Reference map: centered, close-up city view on the first frame.
- // Fit the visible city geometries once, after all vector data have loaded.
+ // The opening viewport must stay entirely inside the rendered map image.
+ // Base the initial geographic framing on the actual raster bounds, not on
+ // potentially oversized/outlying vector geometries. This does not alter
+ // the + / - zoom controls or their step.
  map.updateSize();
- const cityExtent=!ol.extent.isEmpty(vectorExtent)?vectorExtent:extent;
- const cityWidth=ol.extent.getWidth(cityExtent),cityHeight=ol.extent.getHeight(cityExtent);
- if(cityWidth>0&&cityHeight>0){
-   // Define the opening geographic extent around the city's center, rather
-   // than changing the zoom control or applying an extra resolution multiplier.
-   const center=ol.extent.getCenter(cityExtent);
-   const openingWidth=cityWidth*0.1635;
-   const openingHeight=cityHeight*0.1635;
-   const openingExtent=[center[0]-openingWidth/2,center[1]-openingHeight/2,
-                        center[0]+openingWidth/2,center[1]+openingHeight/2];
-   map.getView().fit(openingExtent,{size:map.getSize(),padding:[16,16,16,16],nearest:false});
- }
+ const mapSize=map.getSize()||[document.getElementById('map').clientWidth,document.getElementById('map').clientHeight];
+ const viewportWidth=Math.max(1,mapSize[0]),viewportHeight=Math.max(1,mapSize[1]);
+ const rasterWidth=ol.extent.getWidth(extent),rasterHeight=ol.extent.getHeight(extent);
+ const openingResolution=Math.min(rasterWidth/viewportWidth,rasterHeight/viewportHeight)*0.68;
+ map.getView().setCenter(ol.extent.getCenter(extent));
+ map.getView().setResolution(openingResolution);
  console.info('EPSG:31467 city framing',cityExtent,'raster extent',extent);
  status.textContent=total.toLocaleString('fr-FR')+' OBJETS · '+renderedLayers.size+' COUCHES QGIS · EPSG:31467';
 }catch(e){errorBox.hidden=false;errorBox.textContent=e.message;status.textContent='CARTE INDISPONIBLE';console.error(e);}}

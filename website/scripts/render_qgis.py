@@ -44,12 +44,13 @@ print("Vector city extent:", extent.toString(), flush=True)
 pad = max(extent.width(), extent.height()) * .035
 extent.grow(pad)
 # Fixed aspect ratio for consistent pixel alignment of all rendered layers.
-width = 6000
-height = max(900, min(6000, round(width * extent.height() / max(extent.width(), 1e-9))))
+width = 4200
+height = max(900, min(4600, round(width * extent.height() / max(extent.width(), 1e-9))))
 settings = QgsMapSettings()
 settings.setDestinationCrs(target)
 settings.setExtent(extent)
 settings.setOutputSize(QSize(width, height))
+settings.setOutputDpi(165)
 settings.setBackgroundColor(QColor(0, 0, 0, 0))
 settings.setFlag(QgsMapSettings.Antialiasing, True)
 actual = settings.visibleExtent()
@@ -73,18 +74,27 @@ def render(filename, layers):
 # Raster appearance is taken from the original QGIS raster renderers.
 render("revachol_dem.png", [rasters[required[0]]])
 render("revachol_hillshade.png", [rasters[required[1]]])
-vector_layers = [l for l in visible if l.type() != l.RasterLayer]
-# Waterbody names is a text-only layer. Suppress its symbols while retaining
-# its QGIS labeling engine, label expressions, fonts, and halos.
-for layer in vector_layers:
+# Export each vector separately with its original QGIS symbology and labels.
+# The OpenLayers controls then toggle the real QGIS rendering for each layer.
+# The QGIS layer tree is top-first; reverse it for bottom-to-top display.
+vector_layers = [n.layer() for n in reversed(nodes)
+                 if n.layer().type() != n.layer().RasterLayer
+                 and n.layer().name() != "OSM Standard"
+                 and (n.isVisible() or n.layer().name() == "District of Revachol")]
+vector_manifest = []
+for i, layer in enumerate(vector_layers):
     if layer.name().casefold() == "waterbody names":
+        # Preserve label configuration, but render absolutely no feature symbols.
         layer.setRenderer(QgsNullSymbolRenderer())
-# QGIS top-to-bottom tree order becomes bottom-to-top renderer order.
-render("revachol_vectors.png", list(reversed(vector_layers)))
+    filename = f"qgis_vector_{i:02d}.png"
+    render(filename, [layer])
+    vector_manifest.append({"title": layer.name(), "file": filename,
+                            "source": Path(layer.source().split("|")[0]).name})
+    print("Rendered QGIS vector", layer.name(), "->", filename, flush=True)
 manifest = {"bounds": bounds, "crs": "EPSG:31467", "dem": "revachol_dem.png",
-            "hillshade": "revachol_hillshade.png", "vectors": "revachol_vectors.png",
+            "hillshade": "revachol_hillshade.png", "vector_layers": vector_manifest,
             "layers": [l.name() for l in visible],
             "excluded": sorted(EXCLUDED_RASTERS) + ["OSM Standard"]}
 (OUT / "qgis_composite.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-print("Rendered focused city extent, DEM + hillshade + vectors, waterbody names text only", flush=True)
+print("Rendered independent QGIS styled vector layers and DEM/hillshade", flush=True)
 os._exit(0)

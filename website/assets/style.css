@@ -40,3 +40,15 @@
 .feature-info dt{font-size:11px}
 .muted{font-size:14px}
 @media(max-width:760px){.layer-toggle{font-size:14px}.section-kicker,.section-heading{font-size:11px}}
+
+/* Large-print cartographic controls */
+.layer-toggle{font-size:20px;line-height:1.45;gap:14px}
+.layer-toggle input{width:22px;height:22px}
+.layer-list{gap:15px}
+.section-kicker,.section-heading{font-size:15px;letter-spacing:.09em}
+.intro h2{font-size:28px}
+.intro p,.feature-info{font-size:19px}
+.feature-info dt{font-size:13px}
+.feature-info dd{line-height:1.5}
+.muted{font-size:16px}
+@media(max-width:760px){.layer-toggle{font-size:17px}.section-kicker,.section-heading{font-size:13px}.intro h2{font-size:24px}}

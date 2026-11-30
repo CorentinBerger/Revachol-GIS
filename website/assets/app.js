@@ -34,7 +34,7 @@ async function init(){try{
    const image=raster(item.file,extent,1);image.set('title',item.title);map.addLayer(image);
    renderedLayers.set(item.title,image);
    // Surface water/land is a permanent base layer, not a user toggle.
-   if(!/surface\\s*water\\s*\\/?\\s*land/i.test(item.title))toggle(item.title,image);
+   if(!item.title.toLowerCase().replace(/[^a-z]/g,'').includes('surfacewaterland'))toggle(item.title,image);
  }
  const note=document.createElement('p');note.className='muted';note.textContent='Styles et étiquettes QGIS · projection EPSG:31467 · sans OSM';layerList.appendChild(note);
  let vectorExtent=ol.extent.createEmpty();

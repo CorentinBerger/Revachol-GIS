@@ -47,8 +47,8 @@ async function init(){try{
    // Define the opening geographic extent around the city's center, rather
    // than changing the zoom control or applying an extra resolution multiplier.
    const center=ol.extent.getCenter(cityExtent);
-   const openingWidth=cityWidth*0.28;
-   const openingHeight=cityHeight*0.28;
+   const openingWidth=cityWidth*0.18;
+   const openingHeight=cityHeight*0.18;
    const openingExtent=[center[0]-openingWidth/2,center[1]-openingHeight/2,
                         center[0]+openingWidth/2,center[1]+openingHeight/2];
    map.getView().fit(openingExtent,{size:map.getSize(),padding:[16,16,16,16],nearest:false});

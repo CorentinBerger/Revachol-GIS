@@ -44,9 +44,14 @@ async function init(){try{
  const cityExtent=!ol.extent.isEmpty(vectorExtent)?vectorExtent:extent;
  const cityWidth=ol.extent.getWidth(cityExtent),cityHeight=ol.extent.getHeight(cityExtent);
  if(cityWidth>0&&cityHeight>0){
-   map.getView().fit(cityExtent,{size:map.getSize(),padding:[16,16,16,16],nearest:false});
-   // Fill the viewport as in the supplied reference map, rather than a distant overview.
-   map.getView().setResolution(map.getView().getResolution()/3.5);
+   // Define the opening geographic extent around the city's center, rather
+   // than changing the zoom control or applying an extra resolution multiplier.
+   const center=ol.extent.getCenter(cityExtent);
+   const openingWidth=cityWidth*0.42;
+   const openingHeight=cityHeight*0.42;
+   const openingExtent=[center[0]-openingWidth/2,center[1]-openingHeight/2,
+                        center[0]+openingWidth/2,center[1]+openingHeight/2];
+   map.getView().fit(openingExtent,{size:map.getSize(),padding:[16,16,16,16],nearest:false});
  }
  console.info('EPSG:31467 city framing',cityExtent,'raster extent',extent);
  status.textContent=total.toLocaleString('fr-FR')+' OBJETS · '+renderedLayers.size+' COUCHES QGIS · EPSG:31467';

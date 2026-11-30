@@ -2,6 +2,7 @@
 """Render QGIS layers with their original symbology for the static Leaflet site."""
 import json
 import os
+from PIL import Image
 from pathlib import Path
 from qgis.core import (
     QgsApplication, QgsProject, QgsCoordinateReferenceSystem,
@@ -44,8 +45,8 @@ print("Vector city extent:", extent.toString(), flush=True)
 pad = max(extent.width(), extent.height()) * .035
 extent.grow(pad)
 # Fixed aspect ratio for consistent pixel alignment of all rendered layers.
-width = 4200
-height = max(900, min(4600, round(width * extent.height() / max(extent.width(), 1e-9))))
+width = 3400
+height = max(900, min(3900, round(width * extent.height() / max(extent.width(), 1e-9))))
 settings = QgsMapSettings()
 settings.setDestinationCrs(target)
 settings.setExtent(extent)
@@ -68,12 +69,16 @@ def render(filename, layers):
     job = QgsMapRendererSequentialJob(settings)
     job.start()
     job.waitForFinished()
-    if not job.renderedImage().save(str(OUT / filename), "PNG"):
+    png = OUT / (Path(filename).stem + ".png")
+    if not job.renderedImage().save(str(png), "PNG"):
         raise RuntimeError("Failed to save " + filename)
+    with Image.open(png) as img:
+        img.save(OUT / filename, "WEBP", quality=86, method=5)
+    png.unlink()
 
 # Raster appearance is taken from the original QGIS raster renderers.
-render("revachol_dem.png", [rasters[required[0]]])
-render("revachol_hillshade.png", [rasters[required[1]]])
+render("revachol_dem.webp", [rasters[required[0]]])
+render("revachol_hillshade.webp", [rasters[required[1]]])
 # Export each vector separately with its original QGIS symbology and labels.
 # The OpenLayers controls then toggle the real QGIS rendering for each layer.
 # The QGIS layer tree is top-first; reverse it for bottom-to-top display.
@@ -86,13 +91,13 @@ for i, layer in enumerate(vector_layers):
     if layer.name().casefold() == "waterbody names":
         # Preserve label configuration, but render absolutely no feature symbols.
         layer.setRenderer(QgsNullSymbolRenderer())
-    filename = f"qgis_vector_{i:02d}.png"
+    filename = f"qgis_vector_{i:02d}.webp"
     render(filename, [layer])
     vector_manifest.append({"title": layer.name(), "file": filename,
                             "source": Path(layer.source().split("|")[0]).name})
     print("Rendered QGIS vector", layer.name(), "->", filename, flush=True)
-manifest = {"bounds": bounds, "crs": "EPSG:31467", "dem": "revachol_dem.png",
-            "hillshade": "revachol_hillshade.png", "vector_layers": vector_manifest,
+manifest = {"bounds": bounds, "crs": "EPSG:31467", "dem": "revachol_dem.webp",
+            "hillshade": "revachol_hillshade.webp", "vector_layers": vector_manifest,
             "layers": [l.name() for l in visible],
             "excluded": sorted(EXCLUDED_RASTERS) + ["OSM Standard"]}
 (OUT / "qgis_composite.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -26,7 +26,7 @@ async function init(){try{
  // This does not change the view, extent, resolution, or zoom limits.
  const oceanText=document.createElement('span');
  oceanText.className='ocean-label';
- oceanText.textContent='INSULIC OCEAN';
+ oceanText.textContent='Insulic Ocean';
  map.addOverlay(new ol.Overlay({element:oceanText,position:[3257000,5501000],positioning:'center-center',stopEvent:false}));
  // A single initial fit is performed after vector extents are known; no postrender reset.
  window.addEventListener('resize',()=>map.updateSize());
@@ -48,6 +48,8 @@ async function init(){try{
  const labelStyles=new Map();
  function dynamicLabel(feature,resolution,field){
    const value=feature.get(field);
+   // This ocean is displayed exactly once by the dedicated map label.
+   if(typeof value==='string' && value.toLowerCase().replace(/[^a-z]/g,'').includes('insulicocean'))return null;
    if(value===null||value===undefined||String(value).trim()==='')return null;
    const base=Math.max(1,maxOpeningResolution);
    const factor=Math.max(.65,Math.min(2.6,Math.pow(base/Math.max(resolution,0.001),.32)));

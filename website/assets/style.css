@@ -31,3 +31,12 @@
 .layer-section{flex:none}
 .layer-list .section-kicker:not(:first-child){margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .layer-toggle{line-height:1.35}
+
+/* More readable interface typography at the closer city zoom. */
+.layer-toggle{font-size:16px;gap:12px}
+.layer-toggle input{width:18px;height:18px;flex:none}
+.section-kicker,.section-heading{font-size:12px}
+.intro p,.feature-info{font-size:16px}
+.feature-info dt{font-size:11px}
+.muted{font-size:14px}
+@media(max-width:760px){.layer-toggle{font-size:14px}.section-kicker,.section-heading{font-size:11px}}

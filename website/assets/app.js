@@ -66,9 +66,9 @@ async function init(){try{
   const candidates=renderedBySource.get((item.source||'').toLowerCase())||[];
   const match=candidates.find(x=>x.item.title.toLowerCase().replace(/[^a-z0-9]/g,'')===item.title.toLowerCase().replace(/[^a-z0-9]/g,''))||(candidates.length===1?candidates[0]:null);
   const matching=match?.image||renderedLayers.get(item.title);
-  if(match?.item.label_field && !/waterbody names/i.test(item.title)){
-    const field=match.item.label_field;
-    const labelLayer=new ol.layer.Vector({source,declutter:true,style:(feature,resolution)=>dynamicLabel(feature,resolution,field),visible:matching?matching.getVisible():true});
+  if(match?.item.label_field || /waterbody names/i.test(item.title)){
+    const field=match?.item.label_field||['name','Name','NAME','label','Label'].find(k=>source.getFeatures().some(f=>f.get(k)))||'name';
+    const labelLayer=new ol.layer.Vector({source,declutter:true,style:(feature,resolution)=>/waterbody names/i.test(item.title)&&/insulic\\s*ocean/i.test(String(feature.get(field)||''))?null:dynamicLabel(feature,resolution,field),visible:matching?matching.getVisible():true});
     map.addLayer(labelLayer);
     if(matching)matching.on('change:visible',()=>labelLayer.setVisible(matching.getVisible()));
   }

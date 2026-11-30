@@ -14,22 +14,27 @@ async function init(){try{
  const config=await response.json();if(config.crs!=='EPSG:31467')throw Error('EPSG:31467 attendu');
  const [[xmin,ymin],[xmax,ymax]]=config.bounds;const extent=[xmin,ymin,xmax,ymax];
  if(!extent.every(Number.isFinite)||xmax<=xmin||ymax<=ymin)throw Error('Emprise EPSG:31467 invalide');
+ // Reference QGIS extent, EPSG:31467. The interactive opening view is
+ // widened by 35% to show more territory than the previous cramped view.
  const requestedExtent=[3209343.055,5372437.509,3362817.455,5532037.411];
+ const referenceCenter=ol.extent.getCenter(requestedExtent);
+ const openingExtent=ol.extent.buffer(requestedExtent,Math.max(ol.extent.getWidth(requestedExtent),ol.extent.getHeight(requestedExtent))*0.175);
  const mapElement=document.getElementById('map');
  const initialWidth=Math.max(1,mapElement.clientWidth),initialHeight=Math.max(1,mapElement.clientHeight);
- // The entire viewport must remain inside this geographic rectangle.
- const maxOpeningResolution=Math.min((requestedExtent[2]-requestedExtent[0])/initialWidth,(requestedExtent[3]-requestedExtent[1])/initialHeight);
+ const maxOpeningResolution=Math.max(ol.extent.getWidth(openingExtent)/initialWidth,ol.extent.getHeight(openingExtent)/initialHeight);
  const dem=raster(config.dem,extent,1),hillshade=raster(config.hillshade,extent,.45);
- const map=new ol.Map({target:'map',layers:[dem,hillshade],view:new ol.View({projection,extent:requestedExtent,center:ol.extent.getCenter(requestedExtent),resolution:maxOpeningResolution,maxResolution:maxOpeningResolution,enableRotation:false}),controls:new ol.Collection([new ol.control.Zoom()])});
+ const map=new ol.Map({target:'map',layers:[dem,hillshade],view:new ol.View({projection,center:referenceCenter,resolution:maxOpeningResolution,maxResolution:maxOpeningResolution,enableRotation:false}),controls:new ol.Collection([new ol.control.Zoom()])});
  // A single initial fit is performed after vector extents are known; no postrender reset.
  window.addEventListener('resize',()=>map.updateSize());
  layerList.innerHTML='<div class="section-kicker">EPSG:31467 · COUCHES QGIS</div>';
- const backgroundLabel=document.createElement('label');backgroundLabel.className='layer-toggle';backgroundLabel.innerHTML='<input type="checkbox" checked><span>MNT + ombrage</span>';backgroundLabel.querySelector('input').addEventListener('change',e=>{dem.setVisible(e.target.checked);hillshade.setVisible(e.target.checked);});layerList.appendChild(backgroundLabel);
+ // DEM and hillshade are permanent base layers, not optional choices.
  const vectorHeading=document.createElement('div');vectorHeading.className='section-kicker';vectorHeading.textContent='VECTEURS · SYMBOLOGIE QGIS';layerList.appendChild(vectorHeading);
  const renderedLayers=new Map();
  for(const item of config.vector_layers||[]){
    const image=raster(item.file,extent,1);image.set('title',item.title);map.addLayer(image);
-   renderedLayers.set(item.title,image);toggle(item.title,image);
+   renderedLayers.set(item.title,image);
+   // Surface water/land is a permanent base layer, not a user toggle.
+   if(!/surface\\s*water\\s*\\/?\\s*land/i.test(item.title))toggle(item.title,image);
  }
  const note=document.createElement('p');note.className='muted';note.textContent='Styles et étiquettes QGIS · projection EPSG:31467 · sans OSM';layerList.appendChild(note);
  let vectorExtent=ol.extent.createEmpty();
@@ -46,9 +51,9 @@ async function init(){try{
  // Requested initial extent and maximum zoom-out are enforced by the view.
  // Keep the entire viewport within the requested EPSG:31467 bounds.
  map.updateSize();
- map.getView().setCenter(ol.extent.getCenter(requestedExtent));
+ map.getView().setCenter(referenceCenter);
  map.getView().setResolution(maxOpeningResolution);
- console.info('EPSG:31467 opening and maximum zoom-out extent',requestedExtent,'raster extent',extent);
+ console.info('EPSG:31467 reference extent',requestedExtent,'wider opening extent',openingExtent,'raster extent',extent);
  status.textContent=total.toLocaleString('fr-FR')+' OBJETS · '+renderedLayers.size+' COUCHES QGIS · EPSG:31467';
 }catch(e){errorBox.hidden=false;errorBox.textContent=e.message;status.textContent='CARTE INDISPONIBLE';console.error(e);}}
 init();

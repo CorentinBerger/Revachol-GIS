@@ -91,10 +91,23 @@ for i, layer in enumerate(vector_layers):
     if layer.name().casefold() == "waterbody names":
         # Preserve label configuration, but render absolutely no feature symbols.
         layer.setRenderer(QgsNullSymbolRenderer())
+    label_field = None
+    if layer.labelsEnabled() and layer.labeling():
+        try:
+            label_settings = layer.labeling().settings()
+            if label_settings.fieldName and not label_settings.isExpression:
+                label_field = label_settings.fieldName
+        except Exception as e:
+            print("Unable to read label field", layer.name(), e, flush=True)
+    # The browser renders simple field-based names at dynamic sizes.
+    # Preserve QGIS-rendered labels for complex expressions.
+    if label_field:
+        layer.setLabelsEnabled(False)
     filename = f"qgis_vector_{i:02d}.webp"
     render(filename, [layer])
     vector_manifest.append({"title": layer.name(), "file": filename,
-                            "source": Path(layer.source().split("|")[0]).name})
+                            "source": Path(layer.source().split("|")[0]).name,
+                            "label_field": label_field})
     print("Rendered QGIS vector", layer.name(), "->", filename, flush=True)
 manifest = {"bounds": bounds, "crs": "EPSG:31467", "dem": "revachol_dem.webp",
             "hillshade": "revachol_hillshade.webp", "vector_layers": vector_manifest,

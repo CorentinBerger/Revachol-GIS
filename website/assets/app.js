@@ -22,23 +22,6 @@ async function init(){try{
  const maxOpeningResolution=Math.min(ol.extent.getWidth(requestedExtent)/initialWidth,ol.extent.getHeight(requestedExtent)/initialHeight);
  const dem=raster(config.dem,extent,1),hillshade=raster(config.hillshade,extent,.45);
  const map=new ol.Map({target:'map',layers:[dem,hillshade],view:new ol.View({projection,extent:requestedExtent,center:referenceCenter,resolution:maxOpeningResolution,maxResolution:maxOpeningResolution,enableRotation:false}),controls:new ol.Collection([new ol.control.Zoom()])});
- // Keep the ocean name readable as real HTML text, not a cropped raster label.
- // It is anchored in the western sea in EPSG:31467 and scales with zoom.
- const oceanName=document.createElement('div');
- oceanName.className='ocean-name';
- oceanName.textContent='INSULIC OCEAN';
- const oceanOverlay=new ol.Overlay({element:oceanName,position:[3236500,5452000],positioning:'center-center',stopEvent:false});
- map.addOverlay(oceanOverlay);
- function updateOceanName(){
-   const resolution=map.getView().getResolution()||maxOpeningResolution;
-   const scale=Math.max(.7,Math.min(1.7,Math.pow(maxOpeningResolution/resolution,.28)));
-   const availableWidth=Math.max(140,mapElement.clientWidth*.44);
-   oceanName.style.fontSize=Math.min(34*scale,availableWidth/7.8)+'px';
-   oceanName.style.maxWidth=availableWidth+'px';
- }
- map.getView().on('change:resolution',updateOceanName);
- map.on('change:size',updateOceanName);
- updateOceanName();
  // A single initial fit is performed after vector extents are known; no postrender reset.
  window.addEventListener('resize',()=>map.updateSize());
  layerList.innerHTML='<div class="section-kicker">EPSG:31467 · COUCHES QGIS</div>';

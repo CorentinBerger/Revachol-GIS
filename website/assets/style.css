@@ -85,3 +85,6 @@
   line-height:1.2;
   user-select:none;
 }
+
+/* Ocean name stays compact and fully inside the sea at the reference extent. */
+.ocean-label{pointer-events:none;white-space:nowrap;font:italic 600 clamp(12px,1.3vw,17px) Georgia,serif;letter-spacing:.04em;color:#eef3f1;text-shadow:0 1px 2px #25475a,1px 0 2px #25475a,-1px 0 2px #25475a;user-select:none}

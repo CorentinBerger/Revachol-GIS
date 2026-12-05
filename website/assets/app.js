@@ -37,18 +37,45 @@ async function init(){try{
    if(!item.title.toLowerCase().replace(/[^a-z]/g,'').includes('surfacewaterland'))toggle(item.title,image);
  }
  const note=document.createElement('p');note.className='muted';note.textContent='Styles et étiquettes QGIS · projection EPSG:31467 · sans OSM';layerList.appendChild(note);
- // Labels are vector text, so their size adapts continuously to map resolution.
- // A small style cache avoids allocating text objects for every feature/frame.
+ // Cartographic label hierarchy: district -> subdistrict -> POI.
+ // Water names stay visible throughout; labels never affect map extent.
  const labelStyles=new Map();
- function dynamicLabel(feature,resolution,field){
+ function labelKind(title){
+   const t=title.toLowerCase();
+   if(/waterbody|river|stream|ocean|hydro|water.?name/.test(t))return 'water';
+   if(/sub.?district|sub.?quarter|neighbou?rhood|sous.?quartier|quartier/.test(t))return 'subdistrict';
+   if(/district/.test(t))return 'district';
+   if(/poi|point.?of.?interest|place|location|landmark/.test(t))return 'poi';
+   return 'other';
+ }
+ function labelField(source,preferred){
+   const features=source.getFeatures();
+   const fields=[preferred,'name','Name','NAME','nom','Nom','NOM','label','Label','title','Title','district','subdistrict'].filter(Boolean);
+   return fields.find(field=>features.some(f=>{const v=f.get(field);return typeof v==='string'&&v.trim().length>0;}))||null;
+ }
+ function dynamicLabel(feature,resolution,field,kind){
    const value=feature.get(field);
    if(value===null||value===undefined||String(value).trim()==='')return null;
-   const base=Math.max(1,maxOpeningResolution);
-   const factor=Math.max(.65,Math.min(2.6,Math.pow(base/Math.max(resolution,0.001),.32)));
-   const fontSize=Math.round(17*factor);
-   const name=String(value);
-   const key=fontSize+'|'+name;
-   if(!labelStyles.has(key))labelStyles.set(key,new ol.style.Style({text:new ol.style.Text({text:name,font:'600 '+fontSize+'px Arial, sans-serif',fill:new ol.style.Fill({color:'#f9f4e7'}),stroke:new ol.style.Stroke({color:'#263536',width:Math.max(2,Math.round(fontSize/4))}),overflow:false})}));
+   const ratio=maxOpeningResolution/Math.max(resolution,0.001);
+   // Exact same QGIS extent and zoom limit; only the names switch.
+   if(kind==='district'&&ratio>=2.6)return null;
+   if(kind==='subdistrict'&&(ratio<2.6||ratio>=9))return null;
+   if(kind==='poi'&&ratio<9)return null;
+   if(kind==='other'&&ratio<3.5)return null;
+   const isWater=kind==='water';
+   const factor=Math.max(.85,Math.min(1.65,Math.pow(ratio,.16)));
+   const size=Math.round((isWater?19:kind==='district'?19:kind==='subdistrict'?16:14)*factor);
+   const name=String(value).replace(/\\s+/g,' ').trim();
+   const key=kind+'|'+size+'|'+name;
+   if(!labelStyles.has(key)){
+     const font=isWater?'italic 500 '+size+'px Georgia, serif':'600 '+size+'px Arial, sans-serif';
+     const color=isWater?'#e7f2f4':'#f9f4e7';
+     labelStyles.set(key,new ol.style.Style({text:new ol.style.Text({
+       text:name,font,overflow:false,
+       fill:new ol.style.Fill({color}),
+       stroke:new ol.style.Stroke({color:isWater?'#325a6a':'#263536',width:isWater?2.5:Math.max(2,Math.round(size/4))})
+     })}));
+   }
    return labelStyles.get(key);
  }
  let vectorExtent=ol.extent.createEmpty();
@@ -60,9 +87,14 @@ async function init(){try{
   const candidates=renderedBySource.get((item.source||'').toLowerCase())||[];
   const match=candidates.find(x=>x.item.title.toLowerCase().replace(/[^a-z0-9]/g,'')===item.title.toLowerCase().replace(/[^a-z0-9]/g,''))||(candidates.length===1?candidates[0]:null);
   const matching=match?.image||renderedLayers.get(item.title);
-  if(match?.item.label_field || /waterbody names/i.test(item.title)){
-    const field=match?.item.label_field||['name','Name','NAME','label','Label'].find(k=>source.getFeatures().some(f=>f.get(k)))||'name';
-    const labelLayer=new ol.layer.Vector({source,declutter:true,style:(feature,resolution)=>/waterbody names/i.test(item.title)&&/insulic\\s*ocean/i.test(String(feature.get(field)||''))?null:dynamicLabel(feature,resolution,field),visible:matching?matching.getVisible():true});
+  const kind=labelKind(item.title);
+  const field=labelField(source,match?.item.label_field);
+  if(field){
+    const labelLayer=new ol.layer.Vector({
+      source,declutter:true,
+      style:(feature,resolution)=>dynamicLabel(feature,resolution,field,kind),
+      visible:matching?matching.getVisible():true
+    });
     map.addLayer(labelLayer);
     if(matching)matching.on('change:visible',()=>labelLayer.setVisible(matching.getVisible()));
   }

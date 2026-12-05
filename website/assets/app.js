@@ -4,11 +4,11 @@ proj4.defs('EPSG:31467',projDef);
 ol.proj.proj4.register(proj4);
 const projection=ol.proj.get('EPSG:31467');
 projection.setExtent([2500000,0,4500000,8000000]);
-const layerList=document.getElementById('layer-list'),featureInfo=document.getElementById('feature-info'),status=document.getElementById('map-status'),errorBox=document.getElementById('map-error');
+const layerList=document.getElementById('layer-list'),featureInfo=document.getElementById('feature-info'),errorBox=document.getElementById('map-error');
 function safe(v){return String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));}
 function showFeature(props,title){const entries=Object.entries(props||{}).filter(([k,v])=>v!==null&&v!==''&&v!==undefined);featureInfo.innerHTML='<div class="section-kicker">'+safe(title)+'</div><dl>'+entries.map(([k,v])=>'<dt>'+safe(k.replaceAll('_',' '))+'</dt><dd>'+safe(typeof v==='object'?JSON.stringify(v):v)+'</dd>').join('')+'</dl>';}
 function raster(file,extent,opacity){return new ol.layer.Image({source:new ol.source.ImageStatic({url:'./data/'+file+'?v=labels-removed-after-render-fix-2',imageExtent:extent,projection}),opacity});}
-function toggle(title,layer){const label=document.createElement('label');label.className='layer-toggle';label.innerHTML='<input type="checkbox" checked><span>'+safe(title)+'</span>';label.querySelector('input').addEventListener('change',e=>layer.setVisible(e.target.checked));layerList.appendChild(label);}
+function toggle(title,layers){const label=document.createElement('label');label.className='layer-toggle';label.innerHTML='<input type="checkbox" checked><span>'+safe(title)+'</span>';label.querySelector('input').addEventListener('change',e=>layers.forEach(layer=>layer.setVisible(e.target.checked)));layerList.appendChild(label);}
 async function init(){try{
  const response=await fetch('./data/qgis_composite.json');if(!response.ok)throw Error('Manifeste QGIS absent');
  const config=await response.json();if(config.crs!=='EPSG:31467')throw Error('EPSG:31467 attendu');
@@ -24,19 +24,23 @@ async function init(){try{
  const map=new ol.Map({target:'map',layers:[dem,hillshade],view:new ol.View({projection,extent:requestedExtent,center:referenceCenter,resolution:maxOpeningResolution,maxResolution:maxOpeningResolution,enableRotation:false}),controls:new ol.Collection([new ol.control.Zoom()])});
  // A single initial fit is performed after vector extents are known; no postrender reset.
  window.addEventListener('resize',()=>map.updateSize());
- layerList.innerHTML='<div class="section-kicker">EPSG:31467 · COUCHES QGIS</div>';
+ layerList.innerHTML='';
  // DEM and hillshade are permanent base layers, not optional choices.
- const vectorHeading=document.createElement('div');vectorHeading.className='section-kicker';vectorHeading.textContent='VECTEURS · SYMBOLOGIE QGIS';layerList.appendChild(vectorHeading);
+
  const renderedLayers=new Map();
+ const controlGroups={district:[],transport:[],poi:[]};
+ function controlKind(title){const t=title.toLowerCase();if(/district of revachol|subdistrict of revachol/.test(t))return 'district';if(/transport|infrastructure/.test(t))return 'transport';if(/point of interest|\\bpoi\\b/.test(t))return 'poi';return null;}
  const renderedBySource=new Map();
  for(const item of config.vector_layers||[]){
    const image=raster(item.file,extent,1);image.set('title',item.title);map.addLayer(image);
    renderedLayers.set(item.title,image);
    if(item.source){const key=item.source.toLowerCase();if(!renderedBySource.has(key))renderedBySource.set(key,[]);renderedBySource.get(key).push({image,item});}
-   // Surface water/land is a permanent base layer, not a user toggle.
-   if(!item.title.toLowerCase().replace(/[^a-z]/g,'').includes('surfacewaterland'))toggle(item.title,image);
+   const group=controlKind(item.title);
+   if(group)controlGroups[group].push(image);
  }
- const note=document.createElement('p');note.className='muted';note.textContent='Styles et étiquettes QGIS · projection EPSG:31467 · sans OSM';layerList.appendChild(note);
+ for(const [kind,title] of [['district','District of Revachol'],['transport','Transport & infrastructure'],['poi','Point of interest']]){
+   if(controlGroups[kind].length)toggle(title,controlGroups[kind]);
+ }
  // QGIS-like label rules. Scale denominators use OpenLayers' 0.28 mm/pixel.
  // This controls text only: never change the EPSG:31467 view or raster symbology.
  const labelStyles=new Map();
@@ -132,6 +136,6 @@ async function init(){try{
  map.getView().setCenter(referenceCenter);
  map.getView().setResolution(maxOpeningResolution);
  console.info('EPSG:31467 exact initial and maximum zoom-out extent',requestedExtent,'raster extent',extent);
- status.textContent=total.toLocaleString('fr-FR')+' OBJETS · '+renderedLayers.size+' COUCHES QGIS · EPSG:31467';
-}catch(e){errorBox.hidden=false;errorBox.textContent=e.message;status.textContent='CARTE INDISPONIBLE';console.error(e);}}
+
+}catch(e){errorBox.hidden=false;errorBox.textContent=e.message;console.error(e);}}
 init();

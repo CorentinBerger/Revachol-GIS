@@ -37,54 +37,55 @@ async function init(){try{
    if(!item.title.toLowerCase().replace(/[^a-z]/g,'').includes('surfacewaterland'))toggle(item.title,image);
  }
  const note=document.createElement('p');note.className='muted';note.textContent='Styles et étiquettes QGIS · projection EPSG:31467 · sans OSM';layerList.appendChild(note);
- // Cartographic label hierarchy: district -> subdistrict -> POI.
- // Water names stay visible throughout; labels never affect map extent.
+ // QGIS-like label rules. Scale denominators use OpenLayers' 0.28 mm/pixel.
+ // This controls text only: never change the EPSG:31467 view or raster symbology.
  const labelStyles=new Map();
  function labelKind(title){
-   const t=title.toLowerCase();
-   if(/waterbody|river|stream|ocean|hydro|water.?name/.test(t))return 'water';
-   if(/sub.?district|sub.?quarter|neighbou?rhood|sous.?quartier|quartier/.test(t))return 'subdistrict';
+   const t=title.toLowerCase().replace(/[_-]/g,' ');
+   if(/waterbody.?names?/.test(t))return 'water';
+   if(/sub.?district|sub.?quarter|neighbou?rhood|sous.?quartier/.test(t))return 'subdistrict';
    if(/district/.test(t))return 'district';
-   if(/poi|point.?of.?interest|place|location|landmark/.test(t))return 'poi';
-   return 'other';
+   if(/\bpoi\b|point.?of.?interest/.test(t))return 'poi';
+   if(/\bpeak\b|summit|mountain.?top/.test(t))return 'peak';
+   return null; // No transport, infrastructure or other incidental labels.
  }
  function labelField(source,preferred){
    const features=source.getFeatures();
-   const fields=[preferred,'name','Name','NAME','nom','Nom','NOM','label','Label','title','Title','district','subdistrict'].filter(Boolean);
+   const fields=[preferred,'name','Name','NAME','nom','Nom','NOM','label','Label','title','Title'].filter(Boolean);
    return fields.find(field=>features.some(f=>{const v=f.get(field);return typeof v==='string'&&v.trim().length>0;}))||null;
  }
+ const scaleFromResolution=resolution=>resolution/0.00028;
  function dynamicLabel(feature,resolution,field,kind){
    const value=feature.get(field);
    if(value===null||value===undefined||String(value).trim()==='')return null;
-   const ratio=maxOpeningResolution/Math.max(resolution,0.001);
-   // Exact same QGIS extent and zoom limit; only the names switch.
-   if(kind==='district'&&ratio>=2.6)return null;
-   if(kind==='subdistrict'&&(ratio<2.6||ratio>=9))return null;
-   if(kind==='poi'&&ratio<9)return null;
-   if(kind==='other'&&ratio<3.5)return null;
-   const isWater=kind==='water';
-   // A restrained typographic scale: POIs stay smaller than neighborhoods.
-   const factor=Math.max(1,Math.min(1.3,Math.pow(ratio,.09)));
-   const size=Math.round((isWater?15:kind==='district'?17:kind==='subdistrict'?14:kind==='poi'?11:12)*factor);
+   const scale=scaleFromResolution(resolution);
+   // Districts give way to subdistricts, then POI names.
+   // 1:300000 is the POI lower-zoom limit; 1:1000 is the close-zoom limit.
+   if(kind==='district'&&scale<300000)return null;
+   if(kind==='subdistrict'&&(scale>=300000||scale<75000))return null;
+   if(kind==='poi'&&(scale>300000||scale<1000))return null;
+   if(kind==='water'&&scale<1000)return null;
    const name=String(value).replace(/\s+/g,' ').trim();
-   const key=kind+'|'+size+'|'+name;
+   // 8 pt and 5 pt at 96 CSS dpi, corresponding to QGIS font sizes.
+   const size=(kind==='poi'||kind==='peak')?6.67:10.67;
+   const key=kind+'|'+name;
    if(!labelStyles.has(key)){
-     // Consistent cartographic family, with italic maritime names.
-     const font=(isWater?'italic ':'')+(kind==='district'?'600 ':'500 ')+size+'px Georgia, serif';
-     const color=isWater?'#f0f8fb':'#293334';
-     const textOptions={
-       text:name,font,overflow:false,
-       fill:new ol.style.Fill({color}),
-       stroke:new ol.style.Stroke({color:isWater?'#557f94':'rgba(250,246,233,.88)',width:isWater?2.5:2})
+     const isWater=kind==='water';
+     const options={
+       text:name,
+       font:(isWater?'400 10.67px "OCR A Extended","OCR A Std",monospace':
+         '400 '+size+'px RussoOne,Impact,sans-serif'),
+       fill:new ol.style.Fill({color:isWater?'#24648e':'#22292b'}),
+       // White QGIS-style text buffers: 1 mm for water, 0.4 mm for districts.
+       stroke:new ol.style.Stroke({color:'#fff',width:isWater?3.78:(kind==='district'||kind==='subdistrict'?1.51:0)}),
+       overflow:false
      };
      if(kind==='poi'){
-       // Anchor the caption beneath the symbol, never over it.
-       textOptions.textAlign='center';
-       textOptions.textBaseline='top';
-       textOptions.offsetY=12;
-       textOptions.padding=[2,2,2,2];
+       options.textAlign='center';
+       options.textBaseline='top';
+       options.offsetY=12;
      }
-     labelStyles.set(key,new ol.style.Style({text:new ol.style.Text(textOptions)}));
+     labelStyles.set(key,new ol.style.Style({text:new ol.style.Text(options)}));
    }
    return labelStyles.get(key);
  }
@@ -99,7 +100,7 @@ async function init(){try{
   const matching=match?.image||renderedLayers.get(item.title);
   const kind=labelKind(item.title);
   const field=labelField(source,match?.item.label_field);
-  if(field){
+  if(kind&&field){
     const labelLayer=new ol.layer.Vector({
       source,declutter:true,
       style:(feature,resolution)=>dynamicLabel(feature,resolution,field,kind),

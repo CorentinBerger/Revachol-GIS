@@ -74,7 +74,7 @@ async function init(){try{
    const scale=scaleFromResolution(resolution);
    // Districts give way to subdistricts, then POI names.
    // 1:300000 is the POI lower-zoom limit; 1:1000 is the close-zoom limit.
-   if(kind==='district'&&scale<75000)return null;
+   if(kind==='district'&&scale<300000)return null;
    if(kind==='subdistrict'&&(scale>=300000||scale<75000))return null;
    if(kind==='poi'&&(scale>300000||scale<1000))return null;
    if(kind==='water'&&scale<1000)return null;

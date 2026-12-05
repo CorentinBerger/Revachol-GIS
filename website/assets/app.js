@@ -22,12 +22,6 @@ async function init(){try{
  const maxOpeningResolution=Math.min(ol.extent.getWidth(requestedExtent)/initialWidth,ol.extent.getHeight(requestedExtent)/initialHeight);
  const dem=raster(config.dem,extent,1),hillshade=raster(config.hillshade,extent,.45);
  const map=new ol.Map({target:'map',layers:[dem,hillshade],view:new ol.View({projection,extent:requestedExtent,center:referenceCenter,resolution:maxOpeningResolution,maxResolution:maxOpeningResolution,enableRotation:false}),controls:new ol.Collection([new ol.control.Zoom()])});
- // Small ocean label placed safely inside the visible northwestern sea.
- // This does not change the view, extent, resolution, or zoom limits.
- const oceanText=document.createElement('span');
- oceanText.className='ocean-label';
- oceanText.textContent='Insulic Ocean';
- map.addOverlay(new ol.Overlay({element:oceanText,position:[3257000,5501000],positioning:'center-center',stopEvent:false}));
  // A single initial fit is performed after vector extents are known; no postrender reset.
  window.addEventListener('resize',()=>map.updateSize());
  layerList.innerHTML='<div class="section-kicker">EPSG:31467 · COUCHES QGIS</div>';

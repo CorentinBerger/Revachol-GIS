@@ -49,10 +49,23 @@ async function init(){try{
    if(/\bpeak\b|summit|mountain.?top/.test(t))return 'peak';
    return null; // No transport, infrastructure or other incidental labels.
  }
- function labelField(source,preferred){
+ function labelField(source,preferred,kind){
    const features=source.getFeatures();
-   const fields=[preferred,'name','Name','NAME','nom','Nom','NOM','label','Label','title','Title'].filter(Boolean);
-   return fields.find(field=>features.some(f=>{const v=f.get(field);return typeof v==='string'&&v.trim().length>0;}))||null;
+   if(!features.length)return null;
+   const keys=[...new Set(features.slice(0,30).flatMap(f=>f.getKeys()))];
+   // GeoPackage naming fields are not necessarily called "name".
+   const wanted=[preferred,'name','nom','label','title',
+     kind==='district'?'district_name':null,
+     kind==='subdistrict'?'subdistrict_name':null,
+     kind==='district'?'district':null,
+     kind==='subdistrict'?'subdistrict':null].filter(Boolean);
+   const usable=key=>features.some(f=>{const v=f.get(key);return typeof v==='string'&&v.trim().length>0;});
+   for(const name of wanted){
+     const key=keys.find(k=>k.toLowerCase()===name.toLowerCase());
+     if(key&&usable(key))return key;
+   }
+   const candidates=keys.filter(k=>/name|nom|label|district|quarter|quartier|title/i.test(k)&&usable(k));
+   return candidates[0]||null;
  }
  const scaleFromResolution=resolution=>resolution/0.00028;
  function dynamicLabel(feature,resolution,field,kind){
@@ -61,7 +74,7 @@ async function init(){try{
    const scale=scaleFromResolution(resolution);
    // Districts give way to subdistricts, then POI names.
    // 1:300000 is the POI lower-zoom limit; 1:1000 is the close-zoom limit.
-   if(kind==='district'&&scale<300000)return null;
+   if(kind==='district'&&scale<75000)return null;
    if(kind==='subdistrict'&&(scale>=300000||scale<75000))return null;
    if(kind==='poi'&&(scale>300000||scale<1000))return null;
    if(kind==='water'&&scale<1000)return null;
@@ -99,7 +112,7 @@ async function init(){try{
   const match=candidates.find(x=>x.item.title.toLowerCase().replace(/[^a-z0-9]/g,'')===item.title.toLowerCase().replace(/[^a-z0-9]/g,''))||(candidates.length===1?candidates[0]:null);
   const matching=match?.image||renderedLayers.get(item.title);
   const kind=labelKind(item.title);
-  const field=labelField(source,match?.item.label_field);
+  const field=labelField(source,match?.item.label_field,kind);
   if(kind&&field){
     const labelLayer=new ol.layer.Vector({
       source,declutter:true,

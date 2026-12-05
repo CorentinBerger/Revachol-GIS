@@ -63,18 +63,28 @@ async function init(){try{
    if(kind==='poi'&&ratio<9)return null;
    if(kind==='other'&&ratio<3.5)return null;
    const isWater=kind==='water';
-   const factor=Math.max(.85,Math.min(1.65,Math.pow(ratio,.16)));
-   const size=Math.round((isWater?19:kind==='district'?19:kind==='subdistrict'?16:14)*factor);
-   const name=String(value).replace(/\\s+/g,' ').trim();
+   // A restrained typographic scale: POIs stay smaller than neighborhoods.
+   const factor=Math.max(1,Math.min(1.3,Math.pow(ratio,.09)));
+   const size=Math.round((isWater?15:kind==='district'?17:kind==='subdistrict'?14:kind==='poi'?11:12)*factor);
+   const name=String(value).replace(/\s+/g,' ').trim();
    const key=kind+'|'+size+'|'+name;
    if(!labelStyles.has(key)){
-     const font=isWater?'italic 500 '+size+'px Georgia, serif':'600 '+size+'px Arial, sans-serif';
-     const color=isWater?'#e7f2f4':'#f9f4e7';
-     labelStyles.set(key,new ol.style.Style({text:new ol.style.Text({
+     // Consistent cartographic family, with italic maritime names.
+     const font=(isWater?'italic ':'')+(kind==='district'?'600 ':'500 ')+size+'px Georgia, serif';
+     const color=isWater?'#f0f8fb':'#293334';
+     const textOptions={
        text:name,font,overflow:false,
        fill:new ol.style.Fill({color}),
-       stroke:new ol.style.Stroke({color:isWater?'#325a6a':'#263536',width:isWater?2.5:Math.max(2,Math.round(size/4))})
-     })}));
+       stroke:new ol.style.Stroke({color:isWater?'#557f94':'rgba(250,246,233,.88)',width:isWater?2.5:2})
+     };
+     if(kind==='poi'){
+       // Anchor the caption beneath the symbol, never over it.
+       textOptions.textAlign='center';
+       textOptions.textBaseline='top';
+       textOptions.offsetY=12;
+       textOptions.padding=[2,2,2,2];
+     }
+     labelStyles.set(key,new ol.style.Style({text:new ol.style.Text(textOptions)}));
    }
    return labelStyles.get(key);
  }

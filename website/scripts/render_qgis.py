@@ -116,4 +116,21 @@ manifest = {"bounds": bounds, "crs": "EPSG:31467", "dem": "revachol_dem.webp",
             "excluded": sorted(EXCLUDED_RASTERS) + ["OSM Standard"]}
 (OUT / "qgis_composite.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
 print("Rendered independent QGIS styled vector layers and DEM/hillshade", flush=True)
+os._exit(0)    # Static WebP tiles must contain symbology only, never baked-in text.
+    # In particular, district labels must disappear when zooming in.
+    # Keep labels exclusively in the OpenLayers vector overlay.
+    if layer.labelsEnabled():
+        layer.setLabelsEnabled(False)
+    filename = f"qgis_vector_{i:02d}.webp"
+    render(filename, [layer])
+    vector_manifest.append({"title": layer.name(), "file": filename,
+                            "source": Path(layer.source().split("|")[0]).name,
+                            "label_field": label_field})
+    print("Rendered QGIS vector", layer.name(), "->", filename, flush=True)
+manifest = {"bounds": bounds, "crs": "EPSG:31467", "dem": "revachol_dem.webp",
+            "hillshade": "revachol_hillshade.webp", "vector_layers": vector_manifest,
+            "layers": [l.name() for l in visible],
+            "excluded": sorted(EXCLUDED_RASTERS) + ["OSM Standard"]}
+(OUT / "qgis_composite.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+print("Rendered independent QGIS styled vector layers and DEM/hillshade", flush=True)
 os._exit(0)

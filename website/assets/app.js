@@ -152,15 +152,23 @@ async function init(){try{
   const match=candidates.find(x=>x.item.title.toLowerCase().replace(/[^a-z0-9]/g,'')===item.title.toLowerCase().replace(/[^a-z0-9]/g,''))||candidates[0]||null;
   const matching=match?.image||renderedLayers.get(item.title);
   const kind=labelKind(item.title)||labelKind(match?.item.title||'')||(/grih/i.test(item.title+' '+(item.source||''))?'grih':null);
-  const field=labelField(source,match?.item.label_field,kind);
+  const grihTransport=filterGroup==='transport';
+  const field=labelField(source,match?.item.label_field,kind|| (grihTransport?'grih':null));
   const filterGroup=candidates.find(x=>x.item.filter_group)?.item.filter_group;
   const filterField=candidates.find(x=>x.item.filter_field)?.item.filter_field;
   const selected=feature=>!filterGroup||!filteredEntries[filterGroup]?.isSelected||
     filteredEntries[filterGroup].isSelected(feature.get(filterField));
-  if(kind&&field){
+  if((kind||grihTransport)&&field){
     const labelLayer=new ol.layer.Vector({
       source,declutter:true,
-      style:(feature,resolution)=>selected(feature)?dynamicLabel(feature,resolution,field,kind):null,
+      style:(feature,resolution)=>{
+        if(!selected(feature))return null;
+        if(grihTransport&&!kind){
+          const type=String(feature.get('type_infrastructure')??'');
+          return /grih[\\s_-]*terminal/i.test(type)?dynamicLabel(feature,resolution,field,'grih'):null;
+        }
+        return dynamicLabel(feature,resolution,field,kind);
+      },
       visible:filterGroup?true:(matching?matching.getVisible():true)
     });
     map.addLayer(labelLayer);

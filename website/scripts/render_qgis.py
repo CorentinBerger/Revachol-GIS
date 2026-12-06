@@ -103,11 +103,34 @@ for i, layer in enumerate(vector_layers):
     # District, Subdistrict and Peak. Text is handled by OpenLayers.
     if layer.labelsEnabled():
         layer.setLabelsEnabled(False)
-    filename = f"qgis_vector_{i:02d}.webp"
-    render(filename, [layer])
-    vector_manifest.append({"title": layer.name(), "file": filename,
-                            "source": Path(layer.source().split("|")[0]).name,
-                            "label_field": label_field})
+    source_name = Path(layer.source().split("|")[0]).name.lower()
+    filter_group = ("poi" if "revachol_poi" in source_name else
+                    "transport" if "revachol_transport-infrastructure" in source_name else None)
+    wanted_field = "official" if filter_group == "poi" else "type_infrastructure"
+    field_name = next((f.name() for f in layer.fields() if f.name().casefold() == wanted_field), None) if filter_group else None
+    if filter_group and field_name:
+        original_subset = layer.subsetString()
+        values = sorted({str(f[field_name]) for f in layer.getFeatures() if f[field_name] is not None}, key=str.casefold)
+        for j, value in enumerate(values):
+            escaped = value.replace("'", "''")
+            condition = '"' + field_name.replace('"', '""') + '" = ' + ("'" + escaped + "'")
+            combined = "(" + original_subset + ") AND (" + condition + ")" if original_subset else condition
+            if not layer.setSubsetString(combined):
+                raise RuntimeError("Unable to filter " + layer.name() + " by " + field_name)
+            filename = f"qgis_vector_{i:02d}_filter_{j:02d}.webp"
+            render(filename, [layer])
+            vector_manifest.append({"title": layer.name(), "file": filename,
+                                    "source": Path(layer.source().split("|")[0]).name,
+                                    "label_field": label_field,
+                                    "filter_group": filter_group,
+                                    "filter_field": field_name, "filter_value": value})
+        layer.setSubsetString(original_subset)
+    else:
+        filename = f"qgis_vector_{i:02d}.webp"
+        render(filename, [layer])
+        vector_manifest.append({"title": layer.name(), "file": filename,
+                                "source": Path(layer.source().split("|")[0]).name,
+                                "label_field": label_field})
     print("Rendered QGIS vector", layer.name(), "->", filename, flush=True)
 manifest = {"bounds": bounds, "crs": "EPSG:31467", "dem": "revachol_dem.webp",
             "hillshade": "revachol_hillshade.webp", "vector_layers": vector_manifest,

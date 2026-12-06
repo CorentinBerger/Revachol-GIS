@@ -72,7 +72,10 @@ async function init(){try{
    main.addEventListener('change',refresh);
    // Labels and click targets use the same category selection as the images.
    filteredEntries[kind].refresh=refresh;
-   filteredEntries[kind].isSelected=value=>main.checked&&Boolean(selections.get(String(value))?.checked);
+   filteredEntries[kind].isSelected=value=>{
+     const key=kind==='poi'?(isOfficial(value)?values.find(isOfficial):values.find(v=>!isOfficial(v))):String(value);
+     return main.checked&&Boolean(selections.get(key)?.checked);
+   };
  }
  // QGIS-like label rules. Scale denominators use OpenLayers' 0.28 mm/pixel.
  // This controls text only: never change the EPSG:31467 view or raster symbology.

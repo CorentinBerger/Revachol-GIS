@@ -60,6 +60,7 @@ async function init(){try{
        const visible=main.checked&&selections.get(String(entry.item.filter_value))?.checked;
        entry.image.setVisible(Boolean(visible));
      }
+     for(const layer of map.getLayers().getArray())if(layer instanceof ol.layer.Vector)layer.changed();
      map.render();
    }
    for(const value of values){

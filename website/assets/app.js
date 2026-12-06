@@ -28,8 +28,8 @@ async function init(){try{
  // DEM and hillshade are permanent base layers, not optional choices.
 
  const renderedLayers=new Map();
- const controlGroups={district:[],transport:[],poi:[]};
- function controlKind(title){const t=title.toLowerCase();if(/district of revachol|subdistrict of revachol/.test(t))return 'district';if(/transport|infrastructure/.test(t))return 'transport';if(/point of interest|\\bpoi\\b/.test(t))return 'poi';return null;}
+ const controlGroups={district:[],contour:[],transport:[],poi:[]};
+ function controlKind(title){const t=title.toLowerCase();if(/district of revachol|subdistrict of revachol/.test(t))return 'district';if(/contour/.test(t))return 'contour';if(/transport|infrastructure/.test(t))return 'transport';if(/point of interest|\\bpoi\\b/.test(t))return 'poi';return null;}
  const renderedBySource=new Map();
  for(const item of config.vector_layers||[]){
    const image=raster(item.file,extent,1);image.set('title',item.title);map.addLayer(image);
@@ -38,7 +38,7 @@ async function init(){try{
    const group=controlKind(item.title);
    if(group)controlGroups[group].push(image);
  }
- for(const [kind,title] of [['district','District of Revachol'],['transport','Transport & infrastructure'],['poi','Point of interest']]){
+ for(const [kind,title] of [['district','District of Revachol'],['contour','Contour'],['transport','Transport & infrastructure'],['poi','Point of interest']]){
    if(controlGroups[kind].length)toggle(title,controlGroups[kind]);
  }
  // QGIS-like label rules. Scale denominators use OpenLayers' 0.28 mm/pixel.

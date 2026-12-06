@@ -110,10 +110,10 @@ for i, layer in enumerate(vector_layers):
     field_name = next((f.name() for f in layer.fields() if f.name().casefold() == wanted_field), None) if filter_group else None
     if filter_group and field_name:
         original_subset = layer.subsetString()
-        values = sorted({str(f[field_name]) for f in layer.getFeatures() if f[field_name] is not None}, key=str.casefold)
+        values = sorted({str(int(f[field_name])) if filter_group == "poi" and isinstance(f[field_name], bool) else str(f[field_name]) for f in layer.getFeatures() if f[field_name] is not None}, key=str.casefold)
         for j, value in enumerate(values):
             escaped = value.replace("'", "''")
-            condition = '"' + field_name.replace('"', '""') + '" = ' + ("'" + escaped + "'")
+            condition = '"' + field_name.replace('"', '""') + '" = ' + (escaped if filter_group == "poi" and escaped in ("0", "1") else "'" + escaped + "'")
             combined = "(" + original_subset + ") AND (" + condition + ")" if original_subset else condition
             if not layer.setSubsetString(combined):
                 raise RuntimeError("Unable to filter " + layer.name() + " by " + field_name)

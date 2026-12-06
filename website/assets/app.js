@@ -159,14 +159,19 @@ async function init(){try{
   const field=labelField(source,match?.item.label_field,kind|| (grihTransport?'grih':null));
   const selected=feature=>!filterGroup||!filteredEntries[filterGroup]?.isSelected||
     filteredEntries[filterGroup].isSelected(feature.get(filterField));
-  if((kind||grihTransport)&&field){
+  if((kind||grihTransport)&&(field||grihTransport)){
     const labelLayer=new ol.layer.Vector({
       source,declutter:true,
       style:(feature,resolution)=>{
         if(!selected(feature))return null;
         if(grihTransport&&!kind){
-          const type=String(feature.get('type_infrastructure')??'');
-          return /grih[\\s_-]*terminal/i.test(type)?dynamicLabel(feature,resolution,field,'grih'):null;
+          const props=feature.getProperties();
+          const isTerminal=Object.entries(props).some(([key,value])=>/type_infrastructure|type|category|name|nom|label/i.test(key)&&/grih[\\s_-]*terminal/i.test(String(value??'')));
+          if(!isTerminal)return null;
+          const nameField=field||Object.keys(props).find(key=>/name|nom|label|title/i.test(key)&&typeof props[key]==='string'&&props[key].trim());
+          if(nameField)return dynamicLabel(feature,resolution,nameField,'grih');
+          const scale=scaleFromResolution(resolution);
+          return scale<=300000&&scale>=1000?new ol.style.Style({text:new ol.style.Text({text:'GRIH terminal',font:'400 6.67px RussoOne,Impact,sans-serif',fill:new ol.style.Fill({color:'#22292b'}),textAlign:'center',textBaseline:'top',offsetY:12})}):null;
         }
         return dynamicLabel(feature,resolution,field,kind);
       },

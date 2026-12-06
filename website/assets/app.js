@@ -31,15 +31,48 @@ async function init(){try{
  const controlGroups={district:[],contour:[],transport:[],poi:[]};
  function controlKind(title){const t=title.toLowerCase();if(/district of revachol|subdistrict of revachol/.test(t))return 'district';if(/contour/.test(t))return 'contour';if(/transport|infrastructure/.test(t))return 'transport';if(/point of interest|\\bpoi\\b/.test(t))return 'poi';return null;}
  const renderedBySource=new Map();
+ const filteredEntries={poi:[],transport:[]};
  for(const item of config.vector_layers||[]){
    const image=raster(item.file,extent,1);image.set('title',item.title);map.addLayer(image);
    renderedLayers.set(item.title,image);
    if(item.source){const key=item.source.toLowerCase();if(!renderedBySource.has(key))renderedBySource.set(key,[]);renderedBySource.get(key).push({image,item});}
    const group=controlKind(item.title);
    if(group)controlGroups[group].push(image);
+   if(item.filter_group&&filteredEntries[item.filter_group])filteredEntries[item.filter_group].push({image,item});
  }
  for(const [kind,title] of [['district','District of Revachol'],['contour','Contour'],['transport','Transport & infrastructure'],['poi','Point of interest']]){
-   if(controlGroups[kind].length)toggle(title,controlGroups[kind]);
+   if(!controlGroups[kind].length)continue;
+   if(!filteredEntries[kind]?.length){toggle(title,controlGroups[kind]);continue;}
+   const group=filteredEntries[kind];
+   const parent=document.createElement('label');
+   parent.className='layer-toggle';
+   parent.innerHTML='<input type="checkbox" checked><span>'+safe(title)+'</span>';
+   layerList.appendChild(parent);
+   const main=parent.querySelector('input');
+   const choices=document.createElement('div');
+   choices.style.cssText='padding-left:22px;display:grid;gap:7px;margin:2px 0 10px';
+   layerList.appendChild(choices);
+   const selections=new Map();
+   const values=[...new Set(group.map(x=>String(x.item.filter_value)))].sort((a,b)=>a.localeCompare(b,'fr'));
+   function isOfficial(value){return /^(1|true|t|yes|oui)$/i.test(String(value));}
+   function refresh(){
+     for(const entry of group){
+       const visible=main.checked&&selections.get(String(entry.item.filter_value))?.checked;
+       entry.image.setVisible(Boolean(visible));
+     }
+     map.render();
+   }
+   for(const value of values){
+     const label=document.createElement('label');label.className='layer-toggle';
+     const display=kind==='poi'?(isOfficial(value)?'Officiel':'Non officiel'):value;
+     label.innerHTML='<input type="checkbox" checked><span>'+safe(display)+'</span>';
+     const input=label.querySelector('input');input.addEventListener('change',refresh);
+     selections.set(value,input);choices.appendChild(label);
+   }
+   main.addEventListener('change',refresh);
+   // Labels and click targets use the same category selection as the images.
+   filteredEntries[kind].refresh=refresh;
+   filteredEntries[kind].isSelected=value=>main.checked&&Boolean(selections.get(String(value))?.checked);
  }
  // QGIS-like label rules. Scale denominators use OpenLayers' 0.28 mm/pixel.
  // This controls text only: never change the EPSG:31467 view or raster symbology.
@@ -80,11 +113,11 @@ async function init(){try{
    // 1:300000 is the POI lower-zoom limit; 1:1000 is the close-zoom limit.
    if(kind==='district'&&scale<300000)return null;
    if(kind==='subdistrict'&&(scale>=300000||scale<75000))return null;
-   if(kind==='poi'&&(scale>300000||scale<1000))return null;
+   if((kind==='poi'||kind==='grih')&&(scale>300000||scale<1000))return null;
    if(kind==='water'&&scale<1000)return null;
    const name=String(value).replace(/\s+/g,' ').trim();
    // 8 pt and 5 pt at 96 CSS dpi, corresponding to QGIS font sizes.
-   const size=(kind==='poi'||kind==='peak')?6.67:10.67;
+   const size=(kind==='poi'||kind==='grih'||kind==='peak')?6.67:10.67;
    const key=kind+'|'+name;
    if(!labelStyles.has(key)){
      const isWater=kind==='water';
@@ -97,7 +130,7 @@ async function init(){try{
        stroke:new ol.style.Stroke({color:'#fff',width:isWater?3.78:(kind==='district'||kind==='subdistrict'?1.51:0)}),
        overflow:false
      };
-     if(kind==='poi'){
+     if(kind==='poi'||kind==='grih'){
        options.textAlign='center';
        options.textBaseline='top';
        options.offsetY=12;
@@ -117,17 +150,21 @@ async function init(){try{
   const matching=match?.image||renderedLayers.get(item.title);
   const kind=labelKind(item.title);
   const field=labelField(source,match?.item.label_field,kind);
+  const filterGroup=match?.item.filter_group;
+  const filterField=match?.item.filter_field;
+  const selected=feature=>!filterGroup||!filteredEntries[filterGroup]?.isSelected||
+    filteredEntries[filterGroup].isSelected(feature.get(filterField));
   if(kind&&field){
     const labelLayer=new ol.layer.Vector({
       source,declutter:true,
-      style:(feature,resolution)=>dynamicLabel(feature,resolution,field,kind),
-      visible:matching?matching.getVisible():true
+      style:(feature,resolution)=>selected(feature)?dynamicLabel(feature,resolution,field,kind):null,
+      visible:filterGroup?true:(matching?matching.getVisible():true)
     });
     map.addLayer(labelLayer);
-    if(matching)matching.on('change:visible',()=>labelLayer.setVisible(matching.getVisible()));
+    if(!filterGroup&&matching)matching.on('change:visible',()=>labelLayer.setVisible(matching.getVisible()));
   }
-  const hit=new ol.layer.Vector({source,style:hitStyle,visible:matching?matching.getVisible():false});hit.set('title',item.title);map.addLayer(hit);
-  if(matching)matching.on('change:visible',()=>hit.setVisible(matching.getVisible()));
+  const hit=new ol.layer.Vector({source,style:feature=>selected(feature)?hitStyle:null,visible:filterGroup?true:(matching?matching.getVisible():false)});hit.set('title',item.title);map.addLayer(hit);
+  if(!filterGroup&&matching)matching.on('change:visible',()=>hit.setVisible(matching.getVisible()));
  }));
  map.on('singleclick',e=>{let found=false;map.forEachFeatureAtPixel(e.pixel,(feature,layer)=>{if(found)return true;found=true;showFeature(feature.getProperties(),layer?.get('title')||'Objet');return true;},{hitTolerance:6});});
  // Requested initial extent and maximum zoom-out are enforced by the view.

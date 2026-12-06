@@ -29,14 +29,14 @@ async function init(){try{
 
  const renderedLayers=new Map();
  const controlGroups={district:[],contour:[],transport:[],poi:[]};
- function controlKind(title){const t=title.toLowerCase();if(/district of revachol|subdistrict of revachol/.test(t))return 'district';if(/contour/.test(t))return 'contour';if(/transport|infrastructure/.test(t))return 'transport';if(/point of interest|\\bpoi\\b/.test(t))return 'poi';return null;}
+ function controlKind(title,source=''){const t=(title+' '+source).toLowerCase();if(/district of revachol|subdistrict of revachol/.test(t))return 'district';if(/contour/.test(t))return 'contour';if(/transport|infrastructure/.test(t))return 'transport';if(/point of interest|\\bpoi\\b/.test(t))return 'poi';return null;}
  const renderedBySource=new Map();
  const filteredEntries={poi:[],transport:[]};
  for(const item of config.vector_layers||[]){
    const image=raster(item.file,extent,1);image.set('title',item.title);map.addLayer(image);
    renderedLayers.set(item.title,image);
    if(item.source){const key=item.source.toLowerCase();if(!renderedBySource.has(key))renderedBySource.set(key,[]);renderedBySource.get(key).push({image,item});}
-   const group=controlKind(item.title);
+   const group=controlKind(item.title,item.source);
    if(group)controlGroups[group].push(image);
    if(item.filter_group&&filteredEntries[item.filter_group])filteredEntries[item.filter_group].push({image,item});
  }
@@ -149,12 +149,12 @@ async function init(){try{
   const source=new ol.source.Vector({features:new ol.format.GeoJSON().readFeatures(geo,{dataProjection:'EPSG:4326',featureProjection:projection})});
   if(source.getFeatures().length)ol.extent.extend(vectorExtent,source.getExtent());
   const candidates=renderedBySource.get((item.source||'').toLowerCase())||[];
-  const match=candidates.find(x=>x.item.title.toLowerCase().replace(/[^a-z0-9]/g,'')===item.title.toLowerCase().replace(/[^a-z0-9]/g,''))||(candidates.length===1?candidates[0]:null);
+  const match=candidates.find(x=>x.item.title.toLowerCase().replace(/[^a-z0-9]/g,'')===item.title.toLowerCase().replace(/[^a-z0-9]/g,''))||candidates[0]||null;
   const matching=match?.image||renderedLayers.get(item.title);
-  const kind=labelKind(item.title);
+  const kind=labelKind(item.title)||labelKind(match?.item.title||'')||(/grih/i.test(item.title+' '+(item.source||''))?'grih':null);
   const field=labelField(source,match?.item.label_field,kind);
-  const filterGroup=match?.item.filter_group;
-  const filterField=match?.item.filter_field;
+  const filterGroup=candidates.find(x=>x.item.filter_group)?.item.filter_group;
+  const filterField=candidates.find(x=>x.item.filter_field)?.item.filter_field;
   const selected=feature=>!filterGroup||!filteredEntries[filterGroup]?.isSelected||
     filteredEntries[filterGroup].isSelected(feature.get(filterField));
   if(kind&&field){

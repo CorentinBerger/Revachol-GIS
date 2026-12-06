@@ -153,10 +153,10 @@ async function init(){try{
   const match=candidates.find(x=>x.item.title.toLowerCase().replace(/[^a-z0-9]/g,'')===item.title.toLowerCase().replace(/[^a-z0-9]/g,''))||candidates[0]||null;
   const matching=match?.image||renderedLayers.get(item.title);
   const kind=labelKind(item.title)||labelKind(match?.item.title||'')||(/grih/i.test(item.title+' '+(item.source||''))?'grih':null);
-  const grihTransport=filterGroup==='transport';
-  const field=labelField(source,match?.item.label_field,kind|| (grihTransport?'grih':null));
   const filterGroup=candidates.find(x=>x.item.filter_group)?.item.filter_group;
   const filterField=candidates.find(x=>x.item.filter_field)?.item.filter_field;
+  const grihTransport=filterGroup==='transport';
+  const field=labelField(source,match?.item.label_field,kind|| (grihTransport?'grih':null));
   const selected=feature=>!filterGroup||!filteredEntries[filterGroup]?.isSelected||
     filteredEntries[filterGroup].isSelected(feature.get(filterField));
   if((kind||grihTransport)&&field){

@@ -63,12 +63,25 @@ async function init(){try{
      for(const layer of map.getLayers().getArray())if(layer instanceof ol.layer.Vector)layer.changed();
      map.render();
    }
+   function transportCategory(value){
+     const normalized=String(value).trim().toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ');
+     if(normalized==='canal'||normalized==='canal tunnel')return 'Canals';
+     if(normalized==='road'||normalized==='highway')return 'Roads';
+     if(normalized==='levee'||normalized==='dam')return 'Others';
+     return String(value);
+   }
+   const displayGroups=new Map();
    for(const value of values){
+     const display=kind==='poi'?(isOfficial(value)?'Officiel':'Non officiel'):transportCategory(value);
+     if(!displayGroups.has(display))displayGroups.set(display,[]);
+     displayGroups.get(display).push(value);
+   }
+   for(const [display,groupValues] of displayGroups){
      const label=document.createElement('label');label.className='layer-toggle';
-     const display=kind==='poi'?(isOfficial(value)?'Officiel':'Non officiel'):value;
      label.innerHTML='<input type="checkbox" checked><span>'+safe(display)+'</span>';
      const input=label.querySelector('input');input.addEventListener('change',refresh);
-     selections.set(value,input);choices.appendChild(label);
+     for(const value of groupValues)selections.set(value,input);
+     choices.appendChild(label);
    }
    main.addEventListener('change',refresh);
    // Labels and click targets use the same category selection as the images.

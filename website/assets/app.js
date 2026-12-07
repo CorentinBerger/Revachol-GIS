@@ -72,11 +72,12 @@ async function init(){try{
    }
    const displayGroups=new Map();
    for(const value of values){
-     const display=kind==='poi'?(isOfficial(value)?'Officiel':'Non officiel'):transportCategory(value);
+     const display=kind==='poi'?(isOfficial(value)?'Official':'Unofficial'):transportCategory(value);
      if(!displayGroups.has(display))displayGroups.set(display,[]);
      displayGroups.get(display).push(value);
    }
-   const orderedGroups=kind==='transport'?[...displayGroups].sort((a,b)=>{const order=['Canals','Roads','Others'];const ia=order.indexOf(a[0]),ib=order.indexOf(b[0]);return (ia<0?order.length:ia)-(ib<0?order.length:ib)||a[0].localeCompare(b[0],'fr');}):[...displayGroups];
+   const order=kind==='transport'?['Canals','Roads','Others']:kind==='poi'?['Official','Unofficial']:[];
+   const orderedGroups=[...displayGroups].sort((a,b)=>{const ia=order.indexOf(a[0]),ib=order.indexOf(b[0]);return (ia<0?order.length:ia)-(ib<0?order.length:ib)||a[0].localeCompare(b[0],'en');});
    for(const [display,groupValues] of orderedGroups){
      const label=document.createElement('label');label.className='layer-toggle';
      label.innerHTML='<input type="checkbox" checked><span>'+safe(display)+'</span>';

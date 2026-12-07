@@ -163,3 +163,43 @@
 .city-facts dd{font-size:13px;line-height:1.3}
 .layer-section{padding-top:18px}
 .layer-list{margin-top:0}
+
+/* Editorial source credits on the right, with an unobtrusive wiki note at the
+   bottom of the city profile on the left. */
+.feature-section[hidden]{display:none!important}
+.source-notes{
+  margin-top:auto;
+  padding:15px 20px 19px;
+  border-top:1px solid var(--line);
+  font:12px/1.5 Arial,sans-serif;
+  color:#64675f;
+}
+.source-notes p{margin:0 0 9px}
+.source-notes p:last-child{margin-bottom:0}
+.source-notes a,.city-wiki a{
+  color:#944630;
+  text-decoration:underline;
+  text-underline-offset:2px;
+  overflow-wrap:anywhere;
+}
+.city-panel{display:flex;flex-direction:column}
+.city-facts{flex:none}
+.city-wiki{
+  flex:none;
+  margin-top:auto;
+  padding:15px 0 2px;
+  border-top:1px solid var(--line);
+  display:grid;
+  gap:7px;
+}
+.city-wiki-label{
+  font:700 10px/1.25 Arial,sans-serif;
+  letter-spacing:.12em;
+  color:#77786f;
+}
+.city-wiki a{
+  font:700 13px/1.4 Arial,sans-serif;
+  text-decoration:none;
+}
+.city-wiki a:hover,.source-notes a:hover{text-decoration:underline}
+@media(max-width:760px){.source-notes{padding:12px 17px 17px}}

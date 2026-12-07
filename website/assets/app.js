@@ -66,7 +66,7 @@ async function init(){try{
    function transportCategory(value){
      const normalized=String(value).trim().toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ');
      if(normalized==='canal'||normalized==='canal tunnel')return 'Canals';
-     if(normalized==='road'||normalized==='highway')return 'Roads';
+     if(normalized==='road'||normalized==='highway'||normalized==='tunnel')return 'Roads';
      if(normalized==='levee'||normalized==='dam')return 'Others';
      return String(value);
    }
@@ -76,7 +76,8 @@ async function init(){try{
      if(!displayGroups.has(display))displayGroups.set(display,[]);
      displayGroups.get(display).push(value);
    }
-   for(const [display,groupValues] of displayGroups){
+   const orderedGroups=kind==='transport'?[...displayGroups].sort((a,b)=>{const order=['Canals','Roads','Others'];const ia=order.indexOf(a[0]),ib=order.indexOf(b[0]);return (ia<0?order.length:ia)-(ib<0?order.length:ib)||a[0].localeCompare(b[0],'fr');}):[...displayGroups];
+   for(const [display,groupValues] of orderedGroups){
      const label=document.createElement('label');label.className='layer-toggle';
      label.innerHTML='<input type="checkbox" checked><span>'+safe(display)+'</span>';
      const input=label.querySelector('input');input.addEventListener('change',refresh);

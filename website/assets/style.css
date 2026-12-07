@@ -203,3 +203,14 @@
 }
 .city-wiki a:hover,.source-notes a:hover{text-decoration:underline}
 @media(max-width:760px){.source-notes{padding:12px 17px 17px}}
+
+/* Revachol Zone of Control flag, based on the supplied artwork. */
+.header-flag{
+  width:108px;
+  height:72px;
+  flex:none;
+  display:block;
+  border:1px solid rgba(232,225,206,.38);
+  box-shadow:2px 3px 0 rgba(0,0,0,.2);
+}
+@media(max-width:760px){.header-flag{width:78px;height:52px}}

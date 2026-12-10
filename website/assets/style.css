@@ -215,10 +215,10 @@
 }
 @media(max-width:760px){.header-flag{width:78px;height:52px}}
 
-/* Narrower right-hand layer controls; retain the exact map aspect ratio. */
+/* Balanced desktop columns; preserve the exact QGIS map aspect ratio. */
 @media(min-width:1181px){
   .workspace{
-    grid-template-columns:330px minmax(0, calc((100dvh - 144px) * 201.940 / 210)) minmax(250px, 300px);
-    justify-content:start;
+    grid-template-columns:330px minmax(0, calc((100dvh - 144px) * 201.940 / 210)) 340px;
+    justify-content:center;
   }
 }
